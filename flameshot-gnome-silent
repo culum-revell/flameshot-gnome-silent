@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+
+# Temporarily disable GNOME event sounds and interface animations while
+# Flameshot captures a screenshot, then restore the original settings.
+
+set -u
+
+readonly SOUND_SCHEMA="org.gnome.desktop.sound"
+readonly SOUND_KEY="event-sounds"
+readonly INTERFACE_SCHEMA="org.gnome.desktop.interface"
+readonly ANIMATION_KEY="enable-animations"
+
+# Confirm required commands are available.
+for command_name in gsettings flameshot; do
+    if ! command -v "$command_name" >/dev/null 2>&1; then
+        printf 'Error: required command "%s" was not found.\n' "$command_name" >&2
+        exit 127
+    fi
+done
+
+original_sounds="$(
+    gsettings get "$SOUND_SCHEMA" "$SOUND_KEY"
+)"
+
+original_animations="$(
+    gsettings get "$INTERFACE_SCHEMA" "$ANIMATION_KEY"
+)"
+
+restore_settings() {
+    gsettings set "$SOUND_SCHEMA" "$SOUND_KEY" "$original_sounds"
+    gsettings set "$INTERFACE_SCHEMA" "$ANIMATION_KEY" "$original_animations"
+}
+
+# EXIT handles normal completion. The signal traps convert interruptions
+# into exits, which then trigger the EXIT cleanup trap.
+trap restore_settings EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+gsettings set "$SOUND_SCHEMA" "$SOUND_KEY" false
+gsettings set "$INTERFACE_SCHEMA" "$ANIMATION_KEY" false
+
+flameshot gui "$@"
